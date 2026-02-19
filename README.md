@@ -2,7 +2,12 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+This repository contains a simple Next.js dashboard called **Gravity Meter**. It visualizes soil moisture as an icon that "falls" as the soil dries.
+
+When you click the **Water** button, the dashboard sends a request to `/api/water`. An ESP32 device can poll this endpoint or you can configure an `ESP32_URL` environment variable so that the request is forwarded directly to the hardware (e.g. `http://esp32.local/water`).
+
+
+To run the development server:
 
 ```bash
 npm run dev
@@ -15,6 +20,50 @@ bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+### ESP32 Integration
+
+A simple ESP32 sketch can poll the dashboard to know when to activate the pump/LED. Example (Arduino-style):
+
+```cpp
+#include <WiFi.h>
+#include <HTTPClient.h>
+
+const char* ssid = "your-ssid";
+const char* password = "your-password";
+const char* serverUrl = "http://your-server.local/api/water"; // replace with your Next.js host
+
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("connected");
+}
+
+void loop() {
+  if (WiFi.status() == WL_CONNECTED) {
+    HTTPClient http;
+    http.begin(serverUrl);
+    int code = http.GET();
+    if (code == 200) {
+      String payload = http.getString();
+      if (payload.indexOf("true") >= 0) {
+        // turn on pump or LED
+        digitalWrite(LED_BUILTIN, HIGH);
+      } else {
+        digitalWrite(LED_BUILTIN, LOW);
+      }
+    }
+    http.end();
+  }
+  delay(1000);
+}
+```
+
+Alternatively, if you set `ESP32_URL` in your Next.js `.env.local`, the dashboard POST will be forwarded automatically to that address.
 
 You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
 
